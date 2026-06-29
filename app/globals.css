@@ -417,6 +417,37 @@ button:focus-visible {
   width: min(100%, 816px);
 }
 
+.resume-page.pdf-capture-mode {
+  height: auto;
+  min-height: 1056px;
+  overflow: visible;
+  width: 816px;
+}
+
+.resume-page.pdf-capture-mode.template-slateSidebar,
+.resume-page.pdf-capture-mode.template-studio,
+.resume-page.pdf-capture-mode.template-spotlight,
+.resume-page.pdf-capture-mode.template-cocoaTimeline {
+  display: grid;
+  padding: 0;
+}
+
+.resume-page.pdf-capture-mode.template-slateSidebar {
+  grid-template-columns: 260px minmax(0, 1fr);
+}
+
+.resume-page.pdf-capture-mode.template-studio {
+  grid-template-columns: 255px minmax(0, 1fr);
+}
+
+.resume-page.pdf-capture-mode.template-spotlight {
+  grid-template-columns: 300px minmax(0, 1fr);
+}
+
+.resume-page.pdf-capture-mode.template-cocoaTimeline {
+  grid-template-columns: 310px minmax(0, 1fr);
+}
+
 .theme-teal {
   --resume-accent: #0c7a60;
   --resume-accent-soft: #e5f4f0;
@@ -644,7 +675,7 @@ button:focus-visible {
   width: 100%;
 }
 
-.template-spotlight .resume-header > div:last-of-type {
+.template-spotlight .resume-header>div:last-of-type {
   background: #1f1f1f;
   color: #ffffff;
   padding: 48px 26px;
@@ -925,8 +956,8 @@ button:focus-visible {
 }
 
 .skill-list span {
-  background: color-mix(in srgb, var(--resume-accent) 9%, white);
-  border: 1px solid color-mix(in srgb, var(--resume-accent) 20%, white);
+  background: var(--resume-accent-soft);
+  border: 1px solid #d8e2ea;
   border-radius: 999px;
   color: #253342;
   font-size: 0.82em;
@@ -966,7 +997,7 @@ button:focus-visible {
 
 .resume-entry-head p,
 .resume-entry-head span,
-.resume-entry > p,
+.resume-entry>p,
 .resume-entry li {
   color: #526170;
   font-size: 0.88em;
@@ -1168,7 +1199,7 @@ button:focus-visible {
   width: 816px;
 }
 
-@media (max-width: 980px) {
+@media screen and (max-width: 980px) {
   .shell {
     padding: 14px;
   }
@@ -1217,7 +1248,8 @@ button:focus-visible {
   }
 }
 
-@media (max-width: 620px) {
+@media screen and (max-width: 620px) {
+
   .topbar,
   .entry-head,
   .resume-header,
@@ -1276,17 +1308,33 @@ button:focus-visible {
 }
 
 @media print {
+  @page {
+    size: 8.5in 11in;
+    margin: 0;
+  }
+
+  html,
   body {
     background: #ffffff;
+    height: auto;
+    margin: 0;
+    width: 100%;
+  }
+
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 
   .shell {
     padding: 0;
+    width: 8.5in;
   }
 
   .workspace {
     display: block;
     max-width: none;
+    width: 8.5in;
   }
 
   .editor-panel {
@@ -1300,13 +1348,24 @@ button:focus-visible {
   .preview-panel {
     display: block;
     min-height: auto;
+    width: 8.5in;
   }
 
   .resume-page {
     border-radius: 0;
     box-shadow: none;
-    min-height: auto;
-    padding: 0.55in;
-    width: 100%;
+    width: 8.5in;
+  }
+
+  .template-slateSidebar .resume-header,
+  .template-studio .resume-header,
+  .template-spotlight .resume-header,
+  .template-cocoaTimeline .resume-header {
+    break-inside: avoid;
+  }
+
+  .resume-section,
+  .resume-entry {
+    break-inside: avoid;
   }
 }

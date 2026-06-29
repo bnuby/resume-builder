@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, useEffect, useMemo, useState } from "react";
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 
 type Theme = "ink" | "teal" | "clay";
 type TemplateStyle =
@@ -377,6 +377,7 @@ function ResumePreview({
 }
 
 export default function Home() {
+  const resumePreviewRef = useRef<HTMLElement | null>(null);
   const [resume, setResume] = useState<Resume>(() => sampleResume());
   const [activeSection, setActiveSection] = useState<Section>("profile");
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
@@ -385,6 +386,7 @@ export default function Home() {
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importError, setImportError] = useState("");
   const [isImporting, setIsImporting] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -550,6 +552,104 @@ export default function Home() {
     }
   };
 
+  const handleDownloadPdf = async () => {
+    if (!resumePreviewRef.current) {
+      return;
+    }
+
+    setIsDownloadingPdf(true);
+    const adjustedPageBreaks: Array<{ element: HTMLElement; marginTop: string }> = [];
+
+    try {
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
+      const resumeElement = resumePreviewRef.current;
+      resumeElement.classList.add("pdf-capture-mode");
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+      const pdfPageRatio = 297 / 210;
+      const pageHeightPx = resumeElement.offsetWidth * pdfPageRatio;
+      const pageBreakGap = 18;
+      const resumeTop = resumeElement.getBoundingClientRect().top;
+      const breakCandidates = Array.from(resumeElement.querySelectorAll<HTMLElement>(".resume-section, .resume-entry"));
+
+      breakCandidates.forEach((element) => {
+        const rect = element.getBoundingClientRect();
+        const top = rect.top - resumeTop;
+        const height = rect.height;
+
+        if (height <= 0 || height >= pageHeightPx - pageBreakGap) {
+          return;
+        }
+
+        const currentPageBottom = (Math.floor(top / pageHeightPx) + 1) * pageHeightPx;
+
+        if (top > 0 && top + height > currentPageBottom) {
+          const computedMarginTop = Number.parseFloat(window.getComputedStyle(element).marginTop);
+          const safeMarginTop = Number.isNaN(computedMarginTop) ? 0 : computedMarginTop;
+          adjustedPageBreaks.push({ element, marginTop: element.style.marginTop });
+          element.style.marginTop = `${safeMarginTop + currentPageBottom - top + pageBreakGap}px`;
+        }
+      });
+
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+      const canvas = await html2canvas(resumeElement, {
+        backgroundColor: "#ffffff",
+        height: resumeElement.scrollHeight,
+        scale: 2,
+        useCORS: true,
+        windowHeight: resumeElement.scrollHeight,
+        windowWidth: 1440,
+        width: resumeElement.scrollWidth,
+      });
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+      });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const pageCanvasHeight = Math.floor((pageHeight * canvas.width) / pageWidth);
+      let sourceY = 0;
+      let pageIndex = 0;
+
+      while (sourceY < canvas.height) {
+        const sliceHeight = Math.min(pageCanvasHeight, canvas.height - sourceY);
+        const pageCanvas = document.createElement("canvas");
+        pageCanvas.width = canvas.width;
+        pageCanvas.height = sliceHeight;
+        const pageContext = pageCanvas.getContext("2d");
+
+        if (!pageContext) {
+          throw new Error("Unable to prepare PDF page.");
+        }
+
+        pageContext.fillStyle = "#ffffff";
+        pageContext.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+        pageContext.drawImage(canvas, 0, sourceY, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight);
+
+        if (pageIndex !== 0) {
+          pdf.addPage();
+        }
+
+        const pageImageData = pageCanvas.toDataURL("image/png", 1);
+        const pageImageHeight = (sliceHeight * pageWidth) / canvas.width;
+        pdf.addImage(pageImageData, "PNG", 0, 0, pageWidth, pageImageHeight);
+        sourceY += sliceHeight;
+        pageIndex += 1;
+      }
+
+      const fileName = `${(resume.fullName || "resume").trim().replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "resume"}.pdf`;
+      pdf.save(fileName);
+    } finally {
+      adjustedPageBreaks.forEach(({ element, marginTop }) => {
+        element.style.marginTop = marginTop;
+      });
+      resumePreviewRef.current?.classList.remove("pdf-capture-mode");
+      setIsDownloadingPdf(false);
+    }
+  };
+
   return (
     <main className="shell">
       <section className="workspace" aria-label="Resume builder">
@@ -563,8 +663,11 @@ export default function Home() {
               <button className="secondary-action-button" type="button" onClick={() => setImportModalOpen(true)}>
                 Import resume
               </button>
-              <button className="primary-button" type="button" onClick={() => window.print()}>
+              <button className="secondary-action-button" type="button" onClick={() => window.print()}>
                 Print / PDF
+              </button>
+              <button className="primary-button" disabled={isDownloadingPdf} type="button" onClick={handleDownloadPdf}>
+                {isDownloadingPdf ? "Preparing..." : "Download PDF"}
               </button>
             </div>
           </div>
@@ -968,7 +1071,9 @@ export default function Home() {
         </aside>
 
         <section className="preview-panel" aria-label="Resume preview">
-          <ResumePreview contacts={contacts} resume={resume} />
+          <div ref={(element) => { resumePreviewRef.current = element?.querySelector(".resume-page") ?? null; }}>
+            <ResumePreview contacts={contacts} resume={resume} />
+          </div>
         </section>
       </section>
 
