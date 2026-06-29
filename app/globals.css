@@ -80,6 +80,14 @@ button {
   justify-content: space-between;
 }
 
+.topbar-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: end;
+}
+
 .eyebrow {
   color: var(--accent);
   font-size: 0.76rem;
@@ -96,6 +104,7 @@ h1 {
 }
 
 .primary-button,
+.secondary-action-button,
 .secondary-button,
 .entry-head button,
 .tab-button {
@@ -110,6 +119,17 @@ h1 {
   border-color: var(--foreground);
   color: #ffffff;
   flex: 0 0 auto;
+  font-weight: 800;
+}
+
+.primary-button:disabled {
+  cursor: wait;
+  opacity: 0.68;
+}
+
+.secondary-action-button {
+  background: #ffffff;
+  color: var(--foreground);
   font-weight: 800;
 }
 
@@ -624,7 +644,7 @@ button:focus-visible {
   width: 100%;
 }
 
-.template-spotlight .resume-header > div:not(.resume-avatar) {
+.template-spotlight .resume-header > div:last-of-type {
   background: #1f1f1f;
   color: #ffffff;
   padding: 48px 26px;
@@ -1036,6 +1056,19 @@ button:focus-visible {
   width: min(100%, 1180px);
 }
 
+.import-modal {
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 30px 90px rgba(5, 12, 20, 0.32);
+  display: grid;
+  gap: 18px;
+  max-height: min(720px, calc(100vh - 48px));
+  max-width: 680px;
+  overflow: auto;
+  padding: 22px;
+  width: min(100%, 680px);
+}
+
 .modal-head {
   align-items: start;
   display: flex;
@@ -1096,6 +1129,30 @@ button:focus-visible {
   height: 300px;
   overflow: hidden;
   position: relative;
+}
+
+.import-stack {
+  display: grid;
+  gap: 14px;
+}
+
+.import-stack input[type="file"] {
+  padding: 9px 12px;
+}
+
+.import-error {
+  background: #fff1ef;
+  border: 1px solid #f1bbb2;
+  border-radius: 8px;
+  color: #9a3b2f;
+  font-size: 0.9rem;
+  font-weight: 800;
+  margin: 0;
+  padding: 10px 12px;
+}
+
+.import-submit-button {
+  width: 100%;
 }
 
 .resume-thumbnail {
@@ -1174,6 +1231,10 @@ button:focus-visible {
   .entry-head {
     align-items: stretch;
     display: grid;
+  }
+
+  .topbar-actions {
+    justify-content: stretch;
   }
 
   .photo-upload-card {

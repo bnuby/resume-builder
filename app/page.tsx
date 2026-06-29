@@ -64,6 +64,12 @@ type Resume = {
   awards: Award[];
 };
 
+type ImportedResume = Omit<Resume, "photo" | "theme" | "template" | "fontScale" | "experience" | "education" | "awards"> & {
+  experience: Array<Omit<Experience, "id">>;
+  education: Array<Omit<Education, "id">>;
+  awards: Array<Omit<Award, "id">>;
+};
+
 const storageKey = "resume-builder-data";
 
 const newId = () => crypto.randomUUID();
@@ -239,9 +245,11 @@ function ResumePreview({
 
   const header = (
     <header className="resume-header">
-      <div className="resume-avatar" aria-hidden="true">
-        {resume.photo ? <img alt="" src={resume.photo} /> : initials(resume.fullName)}
-      </div>
+      {resume.photo && (
+        <div className="resume-avatar" aria-hidden="true">
+          <img alt="" src={resume.photo} />
+        </div>
+      )}
       <div>
         <h2>{resume.fullName || "Your Name"}</h2>
         <p>{resume.headline || "Professional headline"}</p>
@@ -372,6 +380,11 @@ export default function Home() {
   const [resume, setResume] = useState<Resume>(() => sampleResume());
   const [activeSection, setActiveSection] = useState<Section>("profile");
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importText, setImportText] = useState("");
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importError, setImportError] = useState("");
+  const [isImporting, setIsImporting] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -393,19 +406,20 @@ export default function Home() {
   }, [loaded, resume]);
 
   useEffect(() => {
-    if (!templateModalOpen) {
+    if (!templateModalOpen && !importModalOpen) {
       return;
     }
 
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setTemplateModalOpen(false);
+        setImportModalOpen(false);
       }
     };
 
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [templateModalOpen]);
+  }, [importModalOpen, templateModalOpen]);
 
   const contacts = useMemo(
     () =>
@@ -488,6 +502,54 @@ export default function Home() {
     reader.readAsDataURL(file);
   };
 
+  const applyImportedResume = (importedResume: ImportedResume) => {
+    setResume((current) => ({
+      ...current,
+      ...importedResume,
+      photo: current.photo,
+      theme: current.theme,
+      template: current.template,
+      fontScale: current.fontScale,
+      experience: importedResume.experience.map((item) => ({ id: newId(), ...item })),
+      education: importedResume.education.map((item) => ({ id: newId(), ...item })),
+      awards: importedResume.awards.map((item) => ({ id: newId(), ...item })),
+    }));
+    setActiveSection("profile");
+  };
+
+  const handleResumeImport = async () => {
+    setImportError("");
+    setIsImporting(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("resumeText", importText);
+
+      if (importFile) {
+        formData.append("resumeFile", importFile);
+      }
+
+      const response = await fetch("/api/import-resume", {
+        method: "POST",
+        body: formData,
+      });
+      const payload = await response.json();
+
+      if (!response.ok) {
+        throw new Error(payload?.error ?? "Unable to import resume.");
+      }
+
+      applyImportedResume(payload.resume as ImportedResume);
+      setImportText("");
+      setImportFile(null);
+      setImportModalOpen(false);
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : "Unable to import resume.");
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
   return (
     <main className="shell">
       <section className="workspace" aria-label="Resume builder">
@@ -497,9 +559,14 @@ export default function Home() {
               <p className="eyebrow">Resume Builder</p>
               <h1>Build your resume</h1>
             </div>
-            <button className="primary-button" type="button" onClick={() => window.print()}>
-              Print / PDF
-            </button>
+            <div className="topbar-actions">
+              <button className="secondary-action-button" type="button" onClick={() => setImportModalOpen(true)}>
+                Import resume
+              </button>
+              <button className="primary-button" type="button" onClick={() => window.print()}>
+                Print / PDF
+              </button>
+            </div>
           </div>
 
           <div className="tab-list" role="tablist" aria-label="Resume sections">
@@ -942,6 +1009,57 @@ export default function Home() {
                   </div>
                 </button>
               ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {importModalOpen && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={() => setImportModalOpen(false)}>
+          <section
+            aria-label="Import resume"
+            aria-modal="true"
+            className="import-modal"
+            onMouseDown={(event) => event.stopPropagation()}
+            role="dialog"
+          >
+            <div className="modal-head">
+              <div>
+                <p className="eyebrow">OpenRouter Import</p>
+                <h2>Parse an existing resume</h2>
+              </div>
+              <button className="modal-close-button" type="button" onClick={() => setImportModalOpen(false)}>
+                Close
+              </button>
+            </div>
+
+            <div className="import-stack">
+              <label>
+                Resume file
+                <input
+                  accept=".txt,.md,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  type="file"
+                  onChange={(event) => setImportFile(event.target.files?.[0] ?? null)}
+                />
+              </label>
+              <label>
+                Resume text
+                <textarea
+                  rows={10}
+                  value={importText}
+                  onChange={(event) => setImportText(event.target.value)}
+                  placeholder="Paste resume text here, or upload a TXT, PDF, or DOCX file."
+                />
+              </label>
+              {importError && <p className="import-error">{importError}</p>}
+              <button
+                className="primary-button import-submit-button"
+                disabled={isImporting}
+                type="button"
+                onClick={handleResumeImport}
+              >
+                {isImporting ? "Parsing..." : "Parse and fill form"}
+              </button>
             </div>
           </section>
         </div>
