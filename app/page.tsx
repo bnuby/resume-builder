@@ -3,6 +3,16 @@
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
 
 type Theme = "ink" | "teal" | "clay";
+type TemplateStyle =
+  | "modern"
+  | "plain"
+  | "fusion"
+  | "professional"
+  | "executive"
+  | "slateSidebar"
+  | "studio"
+  | "spotlight"
+  | "cocoaTimeline";
 type Section = "profile" | "experience" | "education" | "awards";
 
 type Experience = {
@@ -35,14 +45,19 @@ type Award = {
 
 type Resume = {
   fullName: string;
+  photo: string;
   headline: string;
   email: string;
   phone: string;
   location: string;
+  nationality: string;
+  linkedin: string;
+  github: string;
   website: string;
   summary: string;
   skills: string;
   theme: Theme;
+  template: TemplateStyle;
   fontScale: number;
   experience: Experience[];
   education: Education[];
@@ -55,15 +70,20 @@ const newId = () => crypto.randomUUID();
 
 const sampleResume = (): Resume => ({
   fullName: "Alex Tan",
+  photo: "",
   headline: "Operations Manager",
   email: "alex.tan@email.com",
   phone: "+60 12-345 6789",
   location: "Kuala Lumpur, Malaysia",
-  website: "linkedin.com/in/alextan",
+  nationality: "Malaysian",
+  linkedin: "linkedin.com/in/alextan",
+  github: "github.com/alextan",
+  website: "alextan.com",
   summary:
     "Process-focused operations professional with 7 years of experience improving service delivery, vendor coordination, and team performance across fast-moving environments.",
   skills: "Operations planning, Stakeholder management, Data analysis, Team leadership, Process improvement",
   theme: "ink",
+  template: "modern",
   fontScale: 100,
   experience: [
     {
@@ -150,6 +170,33 @@ const themeLabels: Record<Theme, string> = {
   clay: "Clay",
 };
 
+const templateOptions: Array<{ id: TemplateStyle; label: string }> = [
+  { id: "modern", label: "Modern" },
+  { id: "plain", label: "Plain" },
+  { id: "fusion", label: "Fusion Design" },
+  { id: "professional", label: "Professional" },
+  { id: "executive", label: "Executive" },
+  { id: "slateSidebar", label: "Slate Sidebar" },
+  { id: "studio", label: "Studio Panel" },
+  { id: "spotlight", label: "Spotlight" },
+  { id: "cocoaTimeline", label: "Cocoa Timeline" },
+];
+
+function normalizeResume(value: Partial<Resume>): Resume {
+  return {
+    ...sampleResume(),
+    ...value,
+    photo: value.photo ?? "",
+    nationality: value.nationality ?? "",
+    linkedin: value.linkedin ?? "",
+    github: value.github ?? "",
+    template: value.template ?? "modern",
+    experience: value.experience ?? [],
+    education: value.education ?? [],
+    awards: value.awards ?? [],
+  };
+}
+
 function lines(value: string) {
   return value
     .split("\n")
@@ -164,16 +211,174 @@ function splitComma(value: string) {
     .filter(Boolean);
 }
 
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    return "YN";
+  }
+
+  return parts
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+}
+
+function ResumePreview({
+  resume,
+  contacts,
+  template = resume.template,
+  isThumbnail = false,
+}: {
+  resume: Resume;
+  contacts: string[];
+  template?: TemplateStyle;
+  isThumbnail?: boolean;
+}) {
+  const isSplitTemplate = ["slateSidebar", "studio", "spotlight", "cocoaTimeline"].includes(template);
+
+  const header = (
+    <header className="resume-header">
+      <div className="resume-avatar" aria-hidden="true">
+        {resume.photo ? <img alt="" src={resume.photo} /> : initials(resume.fullName)}
+      </div>
+      <div>
+        <h2>{resume.fullName || "Your Name"}</h2>
+        <p>{resume.headline || "Professional headline"}</p>
+      </div>
+      <ul>
+        {contacts.map((contact) => (
+          <li key={contact}>{contact}</li>
+        ))}
+      </ul>
+    </header>
+  );
+
+  const profileSection = resume.summary ? (
+    <section className="resume-section section-profile">
+      <h3>Profile</h3>
+      <p>{resume.summary}</p>
+    </section>
+  ) : null;
+
+  const skillsSection =
+    splitComma(resume.skills).length > 0 ? (
+      <section className="resume-section section-skills">
+        <h3>Skills</h3>
+        <div className="skill-list">
+          {splitComma(resume.skills).map((skill) => (
+            <span key={skill}>{skill}</span>
+          ))}
+        </div>
+      </section>
+    ) : null;
+
+  const experienceSection =
+    resume.experience.length > 0 ? (
+      <section className="resume-section section-experience">
+        <h3>Working Experience</h3>
+        {resume.experience.map((item) => (
+          <div className="resume-entry" key={item.id}>
+            <div className="resume-entry-head">
+              <div>
+                <h4>{item.role || "Role"}</h4>
+                <p>{[item.company, item.location].filter(Boolean).join(", ") || "Company"}</p>
+              </div>
+              <span>{[item.startDate, item.endDate].filter(Boolean).join(" - ")}</span>
+            </div>
+            {lines(item.highlights).length > 0 && (
+              <ul>
+                {lines(item.highlights).map((highlight) => (
+                  <li key={highlight}>{highlight}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ))}
+      </section>
+    ) : null;
+
+  const educationSection =
+    resume.education.length > 0 ? (
+      <section className="resume-section section-education">
+        <h3>Education</h3>
+        {resume.education.map((item) => (
+          <div className="resume-entry" key={item.id}>
+            <div className="resume-entry-head">
+              <div>
+                <h4>{item.qualification || "Qualification"}</h4>
+                <p>{[item.school, item.location].filter(Boolean).join(", ") || "School"}</p>
+              </div>
+              <span>{[item.startDate, item.endDate].filter(Boolean).join(" - ")}</span>
+            </div>
+            {item.details && <p>{item.details}</p>}
+          </div>
+        ))}
+      </section>
+    ) : null;
+
+  const awardsSection =
+    resume.awards.length > 0 ? (
+      <section className="resume-section section-awards">
+        <h3>Awards and Honors</h3>
+        {resume.awards.map((item) => (
+          <div className="resume-entry compact-entry" key={item.id}>
+            <div className="resume-entry-head">
+              <div>
+                <h4>{item.title || "Award title"}</h4>
+                <p>{item.issuer || "Issuer"}</p>
+              </div>
+              <span>{item.year}</span>
+            </div>
+            {item.details && <p>{item.details}</p>}
+          </div>
+        ))}
+      </section>
+    ) : null;
+
+  return (
+    <article
+      className={`resume-page theme-${resume.theme} template-${template} ${isThumbnail ? "resume-thumbnail" : ""}`}
+      style={{ "--resume-font-scale": `${resume.fontScale}%` } as React.CSSProperties}
+    >
+      {isSplitTemplate ? (
+        <>
+          <div className="resume-left-column">
+            {header}
+            {profileSection}
+            {skillsSection}
+          </div>
+          <div className="resume-right-column">
+            {experienceSection}
+            {educationSection}
+            {awardsSection}
+          </div>
+        </>
+      ) : (
+        <>
+          {header}
+          {profileSection}
+          {skillsSection}
+          {experienceSection}
+          {educationSection}
+          {awardsSection}
+        </>
+      )}
+    </article>
+  );
+}
+
 export default function Home() {
   const [resume, setResume] = useState<Resume>(() => sampleResume());
   const [activeSection, setActiveSection] = useState<Section>("profile");
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     const stored = localStorage.getItem(storageKey);
     if (stored) {
       try {
-        setResume(JSON.parse(stored) as Resume);
+        setResume(normalizeResume(JSON.parse(stored) as Partial<Resume>));
       } catch {
         localStorage.removeItem(storageKey);
       }
@@ -187,9 +392,41 @@ export default function Home() {
     }
   }, [loaded, resume]);
 
+  useEffect(() => {
+    if (!templateModalOpen) {
+      return;
+    }
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setTemplateModalOpen(false);
+      }
+    };
+
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [templateModalOpen]);
+
   const contacts = useMemo(
-    () => [resume.email, resume.phone, resume.location, resume.website].filter(Boolean),
-    [resume.email, resume.location, resume.phone, resume.website],
+    () =>
+      [
+        resume.email,
+        resume.phone,
+        resume.location,
+        resume.nationality,
+        resume.linkedin,
+        resume.github,
+        resume.website,
+      ].filter(Boolean),
+    [
+      resume.email,
+      resume.github,
+      resume.linkedin,
+      resume.location,
+      resume.nationality,
+      resume.phone,
+      resume.website,
+    ],
   );
 
   const updateResume = <Key extends keyof Resume>(key: Key, value: Resume[Key]) => {
@@ -236,6 +473,21 @@ export default function Home() {
       updateResume(key, event.target.value as never);
     };
 
+  const handlePhotoUpload = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        updateResume("photo", reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   return (
     <main className="shell">
       <section className="workspace" aria-label="Resume builder">
@@ -267,6 +519,22 @@ export default function Home() {
 
           {activeSection === "profile" && (
             <div className="form-stack">
+              <div className="photo-upload-card">
+                <div className="photo-upload-preview">
+                  {resume.photo ? <img alt="" src={resume.photo} /> : <span>{initials(resume.fullName)}</span>}
+                </div>
+                <div className="photo-upload-actions">
+                  <label className="photo-upload-button">
+                    Upload photo
+                    <input accept="image/*" type="file" onChange={handlePhotoUpload} />
+                  </label>
+                  {resume.photo && (
+                    <button type="button" onClick={() => updateResume("photo", "")}>
+                      Remove photo
+                    </button>
+                  )}
+                </div>
+              </div>
               <div className="field-grid">
                 <label>
                   Name
@@ -289,6 +557,18 @@ export default function Home() {
                   <input value={resume.location} onChange={handleProfileInput("location")} />
                 </label>
                 <label>
+                  Nationality
+                  <input value={resume.nationality} onChange={handleProfileInput("nationality")} />
+                </label>
+                <label>
+                  LinkedIn
+                  <input value={resume.linkedin} onChange={handleProfileInput("linkedin")} />
+                </label>
+                <label>
+                  GitHub
+                  <input value={resume.github} onChange={handleProfileInput("github")} />
+                </label>
+                <label>
                   Website
                   <input value={resume.website} onChange={handleProfileInput("website")} />
                 </label>
@@ -302,6 +582,15 @@ export default function Home() {
                 <textarea rows={3} value={resume.skills} onChange={handleProfileInput("skills")} />
               </label>
               <div className="settings-row">
+                <fieldset className="template-fieldset">
+                  <legend>Template style</legend>
+                  <div className="template-picker-row">
+                    <span>{templateOptions.find((template) => template.id === resume.template)?.label}</span>
+                    <button className="template-open-button" type="button" onClick={() => setTemplateModalOpen(true)}>
+                      View templates
+                    </button>
+                  </div>
+                </fieldset>
                 <fieldset>
                   <legend>Accent</legend>
                   <div className="swatches">
@@ -612,104 +901,51 @@ export default function Home() {
         </aside>
 
         <section className="preview-panel" aria-label="Resume preview">
-          <article
-            className={`resume-page theme-${resume.theme}`}
-            style={{ "--resume-font-scale": `${resume.fontScale}%` } as React.CSSProperties}
-          >
-            <header className="resume-header">
-              <div>
-                <h2>{resume.fullName || "Your Name"}</h2>
-                <p>{resume.headline || "Professional headline"}</p>
-              </div>
-              <ul>
-                {contacts.map((contact) => (
-                  <li key={contact}>{contact}</li>
-                ))}
-              </ul>
-            </header>
-
-            {resume.summary && (
-              <section className="resume-section">
-                <h3>Profile</h3>
-                <p>{resume.summary}</p>
-              </section>
-            )}
-
-            {splitComma(resume.skills).length > 0 && (
-              <section className="resume-section">
-                <h3>Skills</h3>
-                <div className="skill-list">
-                  {splitComma(resume.skills).map((skill) => (
-                    <span key={skill}>{skill}</span>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {resume.experience.length > 0 && (
-              <section className="resume-section">
-                <h3>Working Experience</h3>
-                {resume.experience.map((item) => (
-                  <div className="resume-entry" key={item.id}>
-                    <div className="resume-entry-head">
-                      <div>
-                        <h4>{item.role || "Role"}</h4>
-                        <p>
-                          {[item.company, item.location].filter(Boolean).join(", ") || "Company"}
-                        </p>
-                      </div>
-                      <span>{[item.startDate, item.endDate].filter(Boolean).join(" - ")}</span>
-                    </div>
-                    {lines(item.highlights).length > 0 && (
-                      <ul>
-                        {lines(item.highlights).map((highlight) => (
-                          <li key={highlight}>{highlight}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                ))}
-              </section>
-            )}
-
-            {resume.education.length > 0 && (
-              <section className="resume-section">
-                <h3>Education</h3>
-                {resume.education.map((item) => (
-                  <div className="resume-entry" key={item.id}>
-                    <div className="resume-entry-head">
-                      <div>
-                        <h4>{item.qualification || "Qualification"}</h4>
-                        <p>{[item.school, item.location].filter(Boolean).join(", ") || "School"}</p>
-                      </div>
-                      <span>{[item.startDate, item.endDate].filter(Boolean).join(" - ")}</span>
-                    </div>
-                    {item.details && <p>{item.details}</p>}
-                  </div>
-                ))}
-              </section>
-            )}
-
-            {resume.awards.length > 0 && (
-              <section className="resume-section">
-                <h3>Awards and Honors</h3>
-                {resume.awards.map((item) => (
-                  <div className="resume-entry compact-entry" key={item.id}>
-                    <div className="resume-entry-head">
-                      <div>
-                        <h4>{item.title || "Award title"}</h4>
-                        <p>{item.issuer || "Issuer"}</p>
-                      </div>
-                      <span>{item.year}</span>
-                    </div>
-                    {item.details && <p>{item.details}</p>}
-                  </div>
-                ))}
-              </section>
-            )}
-          </article>
+          <ResumePreview contacts={contacts} resume={resume} />
         </section>
       </section>
+
+      {templateModalOpen && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={() => setTemplateModalOpen(false)}>
+          <section
+            aria-label="Choose resume template"
+            aria-modal="true"
+            className="template-modal"
+            onMouseDown={(event) => event.stopPropagation()}
+            role="dialog"
+          >
+            <div className="modal-head">
+              <div>
+                <p className="eyebrow">Template Style</p>
+                <h2>Choose a design</h2>
+              </div>
+              <button className="modal-close-button" type="button" onClick={() => setTemplateModalOpen(false)}>
+                Close
+              </button>
+            </div>
+
+            <div className="template-preview-grid">
+              {templateOptions.map((template) => (
+                <button
+                  aria-pressed={resume.template === template.id}
+                  className="template-preview-option"
+                  key={template.id}
+                  onClick={() => {
+                    updateResume("template", template.id);
+                    setTemplateModalOpen(false);
+                  }}
+                  type="button"
+                >
+                  <span className="template-preview-label">{template.label}</span>
+                  <div className="template-preview-frame">
+                    <ResumePreview contacts={contacts} isThumbnail resume={resume} template={template.id} />
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
     </main>
   );
 }
