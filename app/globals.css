@@ -76,6 +76,7 @@ button {
 .topbar {
   align-items: start;
   display: flex;
+  flex-direction: column;
   gap: 16px;
   justify-content: space-between;
 }
@@ -83,7 +84,7 @@ button {
 .topbar-actions {
   display: flex;
   flex: 0 0 auto;
-  flex-wrap: wrap;
+  flex: 1;
   gap: 8px;
   justify-content: end;
 }
